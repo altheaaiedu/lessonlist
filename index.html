@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>課程與課表總覽</title>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700;900&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans:['"Nunito"', 'sans-serif'],
+            serif:['"Noto Serif TC"', 'serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { 
+      font-family: "Nunito", sans-serif; 
+      background-color: #f3f4f6; 
+      margin: 0; 
+      padding: 0; 
+    }
+    .font-serif { font-family: "Noto Serif TC", serif; }
+    
+    /* 網頁版專用卡片陰影與互動效果 */
+    .web-card {
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .web-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 8px 8px 0px 0px rgba(0,0,0,1);
+    }
+    .web-card-senior:hover {
+      box-shadow: 8px 8px 0px 0px rgba(138,138,122,1);
+    }
+
+    .tab-btn.active { transform: translateY(-2px); box-shadow: 4px 4px 0px 0px rgba(0,0,0,1); }
+    .tab-btn.active-kids { background-color: #FFD166; color: black; border-color: black; }
+    .tab-btn.active-seniors { background-color: #06D6A0; color: black; border-color: black; }
+    
+    /* 隱藏卷軸但保持可滾動 */
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+
+  <!-- 置頂導覽列 -->
+  <header class="bg-white border-b-[4px] border-black sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center py-4">
+        <!-- 頁籤按鈕 (可橫向滑動) -->
+        <div class="flex space-x-3 overflow-x-auto hide-scrollbar w-full py-1">
+          <button onclick="switchTab('kids-intro')" id="btn-kids-intro" class="tab-btn active active-kids shrink-0 flex items-center px-5 py-2.5 border-[3px] border-black rounded-xl font-black whitespace-nowrap bg-white hover:bg-gray-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-lg transition-all">
+            <i data-lucide="camera" class="w-6 h-6 mr-2"></i> 兒童課程介紹
+          </button>
+          <button onclick="switchTab('kids-beginner')" id="btn-kids-beginner" class="tab-btn shrink-0 flex items-center px-5 py-2.5 border-[3px] border-black rounded-xl font-black whitespace-nowrap bg-white hover:bg-gray-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-lg transition-all">
+            <i data-lucide="gamepad-2" class="w-6 h-6 mr-2"></i> 兒童初階課表
+          </button>
+          <button onclick="switchTab('kids-advanced')" id="btn-kids-advanced" class="tab-btn shrink-0 flex items-center px-5 py-2.5 border-[3px] border-black rounded-xl font-black whitespace-nowrap bg-white hover:bg-gray-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-lg transition-all">
+            <i data-lucide="rocket" class="w-6 h-6 mr-2"></i> 兒童進階課表
+          </button>
+          <button onclick="switchTab('senior-intro')" id="btn-senior-intro" class="tab-btn shrink-0 flex items-center px-5 py-2.5 border-[3px] border-black rounded-xl font-black whitespace-nowrap bg-white hover:bg-gray-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-lg transition-all">
+            <i data-lucide="image" class="w-6 h-6 mr-2"></i> 長者課程介紹
+          </button>
+          <button onclick="switchTab('senior-schedule')" id="btn-senior-schedule" class="tab-btn shrink-0 flex items-center px-5 py-2.5 border-[3px] border-black rounded-xl font-black whitespace-nowrap bg-white hover:bg-gray-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-lg transition-all">
+            <i data-lucide="book-open" class="w-6 h-6 mr-2"></i> 長者詳細課表
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 網頁主要內容區 -->
+  <main class="w-full pb-20 pt-8 px-4 sm:px-6 lg:px-8">
+    <div id="content-container" class="max-w-7xl mx-auto">
+      <div id="kids-intro" class="tab-content"></div>
+      <div id="kids-beginner" class="tab-content hidden"></div>
+      <div id="kids-advanced" class="tab-content hidden"></div>
+      <div id="senior-intro" class="tab-content hidden"></div>
+      <div id="senior-schedule" class="tab-content hidden"></div>
+    </div>
+  </main>
+
+  <script>
+    // =====================================
+    // 課程資料庫
+    // =====================================
+    const data = {
+      kidsBeginner: {
+        intro: {
+          title: "電怪獸的故事與電的安全 - 爆炸課",
+          description: "家裡其實住著一隻看不見的「電怪獸」！這堂課孩子會認識電從哪裡來，還會親手做實驗，看電怎麼變成光、熱、火。透過互動挑戰學會最核心的用電安全。"
+        },
+        classes:[
+          { title: "貓咪跳水果大作戰", play: "左右移動接水果，吃到得分。", skills: "按鍵事件、碰撞偵測。", highlight: "馬上玩、可自由換背景水果。" },
+          { title: "迷你跳躍平台遊戲", play: "跳上平台收集寶物，掉下重來。", skills: "重力模擬、按鍵控制。", highlight: "冒險感強，學生可加障礙物。" },
+          { title: "寵物養成互動遊戲", play: "點擊寵物餵食玩耍，做動作發聲。", skills: "事件控制、造型切換。", highlight: "可愛互動，可自創多種寵物。" },
+          { title: "海盜尋寶遊戲", play: "操作海盜尋找寶藏，避開陷阱。", skills: "按鍵控制、碰撞偵測。", highlight: "明確目標，可自由設計關卡。" },
+          { title: "水果射擊遊戲", play: "控制發射物體擊中落下水果。", skills: "滑鼠事件、計分變數。", highlight: "動態互動，可改射擊道具。" },
+          { title: "音樂節奏遊戲", play: "按鍵對應音符，按對播放動畫。", skills: "按鍵事件、聲音播放。", highlight: "結合音樂與遊戲，學反應力。" },
+          { title: "寶藏尋找冒險", play: "在迷宮中找寶藏，找到顯示勝利。", skills: "事件控制、條件判斷。", highlight: "可增加迷宮難度持續挑戰。" },
+          { title: "迷你賽車遊戲", play: "控制車子避開障礙，計時或計分。", skills: "按鍵控制、背景滾動。", highlight: "動感十足，可自訂賽道。" },
+          { title: "聰明問答小遊戲", play: "角色問問題，玩家選答案加分。", skills: "變數、條件判斷。", highlight: "結合遊戲與各種知識題材。" },
+          { title: "小小太空探險", play: "控制太空船避開隕石收集星星。", skills: "碰撞偵測、隨機數。", highlight: "自由設計星球與太空船。" },
+          { title: "海底探險遊戲", play: "尋找珍珠，避開魚群或水雷。", skills: "按鍵控制、隨機生成。", highlight: "可自選海底各式生物背景。" },
+          { title: "外星人接蛋遊戲", play: "控制籃子接天降外星蛋。", skills: "事件控制、變數計分。", highlight: "簡單規則、動態十足。" },
+          { title: "小小超級英雄", play: "飛行收集能量寶石，救助市民。", skills: "碰撞偵測、造型動畫。", highlight: "學生可設計自己專屬超能力。" },
+          { title: "怪獸大逃跑", play: "鍵盤移動躲避怪獸，收集能量球。", skills: "隨機生成物件、條件判斷。", highlight: "刺激追逐，可設計怪獸速度。" },
+          { title: "小小超市遊戲", play: "收集指定物品進購物車。", skills: "碰撞偵測、隨機生成。", highlight: "生活情境，互動性極強。" }
+        ]
+      },
+      kidsAdvanced: {
+        intro: {
+          title: "基礎入門課：電怪獸的故事與電的安全",
+          description: "家裡其實住著一隻看不見的「電怪獸」！孩子會親手做實驗，看看電怎麼變成光、熱、火。透過互動挑戰學會核心的用電安全知識。"
+        },
+        themes:[
+          { title: "主題一：跑酷遊戲", classes:[ { title: "角色移動與跳躍", play: "左右移動躲避障礙", skills: "按鍵控制、地面偵測", highlight: "創造真實移動感" }, { title: "障礙物與計分", play: "躲避障礙；存活越久分數越高", skills: "分身生成、生存計分", highlight: "可直接遊玩的跑酷" } ] },
+          { title: "主題二：射擊遊戲", classes:[ { title: "射擊與敵人", play: "發射子彈擊中敵人", skills: "分身、隨機生成", highlight: "遊戲攻擊系統基礎" }, { title: "生命值與特效", play: "敵人需被擊中多次才消失", skills: "生命變數、爆炸動畫", highlight: "升級不再一擊必殺" } ] },
+          { title: "主題三：雙人對戰", classes:[ { title: "雙人控制", play: "兩名玩家同時控制對戰", skills: "雙鍵盤、碰撞偵測", highlight: "與朋友即時同樂" }, { title: "勝負判定系統", play: "減少對手生命值；歸零輸", skills: "生命變數、廣播勝利", highlight: "完整的競技對戰" } ] },
+          { title: "主題四：殭屍生存", classes:[ { title: "殭屍生成與追逐", play: "殭屍不斷生成並追逐玩家", skills: "分身生成、簡單AI", highlight: "極度緊張刺激的玩法" }, { title: "難度提升與關卡", play: "隨時間推移，生成變快", skills: "難度變數、背景切換", highlight: "理解遊戲設計平衡" } ] },
+          { title: "主題五：塔防遊戲", classes:[ { title: "敵人路徑", play: "敵人沿著固定路徑移動", skills: "路徑移動、終點傷害", highlight: "邏輯提升非隨機漫遊" }, { title: "防禦塔攻擊", play: "放置防禦塔自動攻擊", skills: "距離偵測、自動攻擊", highlight: "策略遊戲初具雛形" } ] },
+          { title: "主題六：RPG 冒險", classes:[ { title: "對話與任務", play: "與 NPC 對話接取任務", skills: "廣播、事件觸發", highlight: "創作劇情導向遊戲" }, { title: "任務完成", play: "收集物品完成任務", skills: "條件邏輯、故事推進", highlight: "體驗打造專屬 RPG" } ] },
+          { title: "主題七：火箭躲避", classes:[ { title: "隕石掉落", play: "躲避掉落的隕石", skills: "隨機生成、掉落系統", highlight: "節奏明快宛如手遊" }, { title: "敵人與掉落物", play: "擊敗敵人掉落金幣", skills: "分身 + 計分系統", highlight: "挑戰增加高度重玩性" } ] },
+          { title: "主題八：忍者飛鏢", classes:[ { title: "進階射擊", play: "向移動目標投擲飛鏢", skills: "分身、方向控制", highlight: "完整實現射擊機制" }, { title: "魔王戰與特效", play: "擁有血條與攻擊模式魔王", skills: "多階段生命、進階邏輯", highlight: "完整的關卡創作" } ] }
+        ]
+      },
+      seniors: {
+        intro: {
+          title: "基礎入門課：詐騙集團都在用AI，下一個會是你嗎？",
+          duration: "單堂",
+          outcome: "建立對AI的興趣及初步認識",
+          description:[
+            "教長輩辨識AI詐騙與假訊息，保護自己不受影響。",
+            "了解AI基本概念、功能及其帶來的方便性。",
+            "與老師一起嘗試並操作AI基本生活應用。"
+          ]
+        },
+        courses:[
+          { 
+            title: "課程 1：創造美麗的 AI 藝術與照片展", 
+            duration: "6 週", 
+            outcome: "作品公開展覽", 
+            description: "幫助長者透過 AI 工具探索創意，生成和美化影像。他們將創作與自己回憶、家庭或夢想相關的個人作品，並準備進行公開展覽。", 
+            content:[ 
+              { subtitle: "長輩也能當AI藝術家！", details:["介紹 AI 圖片生成與簡單文字提示技巧。", "上傳親友照片，製作專屬祝賀圖傳給親友。"] }, 
+              { subtitle: "新一代美圖秀秀 - 不一樣的我", details:["學習使用 AI 工具編輯與美化個人照片，包括修復受損影像。", "改變自己不同形象、衣物、造型等。"] }, 
+              { subtitle: "時光寶盒：AI趣味回憶錄", details:["利用各時期照片，以AI生成漫畫或回憶相冊。"] }, 
+              { subtitle: "藝術風格實驗", details:["嘗試不同藝術風格(如水彩、油畫)並應用到照片上。"] }, 
+              { subtitle: "篩選與精修作品", details:["指導挑選展覽最佳作品，進行展示前精修。"] }, 
+              { subtitle: "展覽準備", details:["準備展覽動線，長者上台介紹自己的作品。"] } 
+            ] 
+          },
+          { 
+            title: "課程 2：我的生活照片故事", 
+            duration: "6–8 週", 
+            outcome: "照片與故事展覽", 
+            description: "本課程引導長者將個人/家庭照片轉化為視覺故事。他們將學會撰寫有意義的說明文字，並將照片整理成完整敘事，最後進行展覽展示。", 
+            content:[ 
+              { subtitle: "用AI讓你的照片說故事", details:["將自己/家庭的照片調整背景與風格。", "專注於創作與家庭、童年回憶或願望相關的影像。"] }, 
+              { subtitle: "創造你的專屬AI寵物！", details:["製作一般寵物(貓狗)或屬於你的夢想寵物。", "學習使用AI輔助撰寫說明，製作寵物介紹卡。"] }, 
+              { subtitle: "你的時空旅程從AI開始", details:["將自己的照片裝扮成不同時代、漫畫角色、科幻人物等。", "融入特別元素並編輯與改善照片。"] }, 
+              { subtitle: "我的生活繪本", details:["以前幾堂課程的啟發，決定故事主題。", "學習將照片與文字組織成完整、連貫的故事。"] },
+              { subtitle: "設計繪本排列", details:["決定頁數(6~10頁)，指導如何將故事分段。", "指導如何做出重要的故事圖片最佳化呈現。"] },
+              { subtitle: "我的故事展覽", details:["老師逐一念出各故事，大家一同欣賞與討論。"] } 
+            ] 
+          },
+          { 
+            title: "課程 3：我的人生故事影片專案", 
+            duration: "8 週", 
+            outcome: "我的人生故事影片", 
+            description: "本課程讓長者製作個人生活故事影片。影片將包括照片、旁白、音樂與字幕，幫助保存珍貴回憶，傳承給後代。", 
+            content:[ 
+              { subtitle: "用AI讓你的照片活過來！", details:["跟AI溝通做出簡短的影片內容文字。", "將靜態照片生成動態照片或小動畫，增加趣味感。"] }, 
+              { subtitle: "我的AI寵物和我", details:["使用之前製作的AI寵物及自己的照片。", "製作自己與寵物互動的短影片。"] },
+              { subtitle: "時空旅程從：我的冒險故事", details:["利用之前製作的冒險故事照片。", "以AI製作文本、製作兩段故事連續的短片。"] }, 
+              { subtitle: "影片基礎製作", details:["介紹簡單影片製作工具（如 Inshot、CapCut）。", "選擇前幾堂做的短影片，合併在同個影片。"] },
+              { subtitle: "加入字幕與旁白", details:["決定故事並自己錄音加進故事。", "學習加入旁白和字幕，增強影片表達力。"] }, 
+              { subtitle: "音樂與情感基調", details:["佈置影片生動貼圖與加入音效。", "選擇適合影片的音樂與情感氛圍。"] },
+              { subtitle: "影片編輯與修整", details:["進行影片最終編輯(包含轉場與調整)。", "影片完成與輸出，老師幫忙上傳Youtube。"] },
+              { subtitle: "我的人生微電影放映日", details:["團體觀看並討論完成的影片。"] }
+            ] 
+          },
+          { 
+            title: "課程 4：簡單智慧家庭", 
+            duration: "2 週", 
+            outcome: "基本操作能力", 
+            description: "本課程介紹長者認識智慧家庭科技，重點在簡單易用的裝置，大幅提升日常生活便利與安全性。", 
+            content:[ 
+              { subtitle: "原來家裡可以這麼方便！", details:["智慧家庭基本概念，手機與語音控制燈光示範。"] }, 
+              { subtitle: "更安全、更安心的生活", details:["智慧安全設備介紹（攝影機、跌倒防護異常通知）。"] } 
+            ] 
+          },
+          { 
+            title: "課程 5：數位自信力特訓營", 
+            duration: "8～10 週", 
+            outcome: "基礎科技技能", 
+            description: "旨在提升長者數位素養與自信。學員將學習智慧型手機操作、網路安全與 AI 工具實用技巧。", 
+            content:[ 
+              { subtitle: "智慧型手機基礎", details:["介紹手機設定，與如何截圖詢問AI問題。"] }, 
+              { subtitle: "熱門社群媒體使用", details:["Line、臉書、IG基本功能與生活應用。"] }, 
+              { subtitle: "Google Map 導航", details:["查詢地點、規劃路線、查看街景與評論。"] },
+              { subtitle: "Email ＆ Google 翻譯", details:["帳號創建、收發信件與防詐宣導。"] },
+              { subtitle: "熱門APP應用", details:["各類熱門應用介紹與實作。"] }
+            ] 
+          }
+        ]
+      }
+    };
+
+    // =====================================
+    // HTML 網頁渲染核心 (純網頁流暢排版)
+    // =====================================
+
+    function renderIntroPages() {
+      // --- 兒童課程介紹 ---
+      const kImages =[
+        {img: 'kids-1.jpg', title: '⚡ 創客精神：兒童電爆炸課程', col: 'text-[#06D6A0]'}, 
+        {img: 'kids-2.jpg', title: '💻 邏輯啟發：Scratch 程式設計', col: 'text-[#118AB2]'},
+        {img: 'kids-3.jpg', title: '🕹️ 軟硬整合：動手做夾娃娃機', col: 'text-[#EF476F]'},
+        {img: 'kids-4.jpg', title: '🏆 卓越成就：學員得獎榮耀', col: 'text-[#FF9F1C]'},
+        {img: 'kids-5.jpg', title: '🤖 動手實作：發揮創意想像', col: 'text-[#9D4EDD]'},
+        {img: 'kids-6.jpg', title: '🚀 自信表達：成果發表訓練', col: 'text-[#3A86FF]'}
+      ];
+      
+      let kHtml = `
+        <div class="bg-[#FFD166] rounded-3xl border-[5px] border-black p-6 md:p-10 lg:p-14 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+          <div class="text-center mb-10">
+            <h1 class="text-4xl md:text-6xl font-black text-black mb-4 tracking-tight">兒童程式與創客教育</h1>
+            <p class="text-xl md:text-3xl font-bold text-gray-800 border-b-[5px] border-black pb-2 inline-block">啟發邏輯思維，動手創造未來</p>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-10">
+            ${kImages.map((k, i) => `
+              <div class="bg-white p-4 rounded-2xl border-[4px] border-black flex flex-col h-full web-card shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                <div class="w-full aspect-[4/3] relative rounded-xl border-[3px] border-black overflow-hidden mb-4 bg-gray-100">
+                  <img src="./images/${k.img}" class="absolute inset-0 w-full h-full object-cover object-center" alt="${k.title}" />
+                </div>
+                <div class="grow flex items-center justify-center">
+                  <h3 class="text-[20px] font-black text-center ${k.col} leading-snug m-0">${k.title}</h3>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          
+          <div class="bg-white p-6 md:p-8 rounded-2xl border-[5px] border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+            <h2 class="text-2xl md:text-3xl font-black mb-4 flex items-center">
+              <i data-lucide="camera" class="w-8 h-8 mr-3 text-[#EF476F]"></i>關於我們的課程
+            </h2>
+            <p class="text-lg md:text-xl font-bold text-gray-800 leading-relaxed">
+              我們致力將生硬的程式碼化為孩子手中的玩具與工具！透過 Scratch 遊戲設計、實體夾娃娃機製作，以及充滿驚喜的電爆炸實驗，讓孩子在充滿歡笑的動手實作中，自然而然地掌握運算思維與解決問題的能力。無數的學員得獎紀錄，更是我們教學成效的最佳證明！
+            </p>
+          </div>
+        </div>
+      `;
+      document.getElementById('kids-intro').innerHTML = kHtml;
+
+      // --- 長者課程介紹 ---
+      const sImages =[
+        {img: 'senior-1.jpg', title: '🛡️ 了解AI：增強防詐意識'},
+        {img: 'senior-2.jpg', title: '📱 數位接軌：智慧型手機應用'},
+        {img: 'senior-3.jpg', title: '📸 記錄生活：攝影與影片剪輯'},
+        {img: 'senior-4.jpg', title: '🎨 數位藝術：AI繪圖與創作'},
+        {img: 'senior-5.jpg', title: '🤝 社交連結：社群軟體與安全'},
+        {img: 'senior-6.jpg', title: '🎬 影音生活：製作專屬短片'}
+      ];
+
+      let sHtml = `
+        <div class="bg-[#f5f5f0] rounded-3xl border-[4px] border-[#d1d1c7] p-6 md:p-10 lg:p-14 shadow-lg">
+          <div class="text-center mb-10">
+            <h1 class="text-4xl md:text-6xl font-serif font-bold text-[#4a4a3a] mb-5 tracking-wide">長者賦能與數位生活</h1>
+            <div class="h-2 w-48 bg-[#8a8a7a] mx-auto rounded-full mb-5"></div>
+            <p class="text-xl md:text-3xl font-medium text-[#6a6a5a]">活到老，學到老，用科技豐富樂齡人生</p>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-10">
+            ${sImages.map((s, i) => `
+              <div class="bg-white p-4 rounded-3xl shadow-md border-[2px] border-[#e5e5df] flex flex-col h-full web-card web-card-senior">
+                <div class="w-full aspect-[4/3] relative rounded-2xl overflow-hidden mb-4 bg-gray-100">
+                  <img src="./images/${s.img}" class="absolute inset-0 w-full h-full object-cover object-center" alt="${s.title}" />
+                </div>
+                <div class="grow flex items-center justify-center">
+                  <h3 class="text-[20px] font-bold text-center text-[#5A5A40] leading-snug m-0">${s.title}</h3>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          
+          <div class="bg-[#5A5A40] text-white p-8 md:p-10 rounded-3xl shadow-xl">
+            <h2 class="text-2xl md:text-3xl font-serif font-bold mb-4 flex items-center">
+              <i data-lucide="book-open" class="w-8 h-8 mr-4 text-[#d1d1c7]"></i>我們的教學理念
+            </h2>
+            <p class="text-lg md:text-xl leading-relaxed font-medium text-[#e5e5df]">
+              專為長者設計的無壓力學習環境，透過耐心指導與生活化的實用範例，幫助長輩輕鬆跨越數位落差。從與家人視訊通話、防範網路詐騙，到製作專屬的早安圖與生活回顧影片，讓科技真正成為提升生活品質與自信心的最佳助手！
+            </p>
+          </div>
+        </div>
+      `;
+      document.getElementById('senior-intro').innerHTML = sHtml;
+    }
+
+    function renderSchedules() {
+      const colors =['bg-[#EF476F]', 'bg-[#06D6A0]', 'bg-[#FFD166]', 'bg-[#118AB2]'];
+      const textColors =['text-white', 'text-black', 'text-black', 'text-white'];
+
+      // ==========================================
+      // 兒童初階 Scratch (網頁流暢排版)
+      // ==========================================
+      const bContainer = document.getElementById('kids-beginner');
+      const bClasses = data.kidsBeginner.classes;
+      
+      function renderBeginnerClass(c, i) {
+        let ci = i % 4;
+        return `
+          <div class="bg-white rounded-3xl p-6 border-[4px] border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] flex flex-col h-full web-card">
+            <div class="flex items-center mb-5 shrink-0">
+              <div class="${colors[ci]} ${textColors[ci]} w-14 h-14 rounded-2xl flex items-center justify-center font-black text-3xl mr-4 border-[3px] border-black shrink-0">${i+1}</div>
+              <h3 class="text-[24px] font-black text-black leading-tight">${c.title}</h3>
+            </div>
+            <div class="flex flex-col grow justify-center space-y-4 text-[18px]">
+              <p class="text-black font-bold border-l-[5px] border-[#EF476F] pl-3 leading-snug"><span class="text-[#EF476F]">▶ 玩法：</span>${c.play}</p>
+              <p class="text-black font-bold border-l-[5px] border-[#118AB2] pl-3 leading-snug"><span class="text-[#118AB2]">★ 技能：</span>${c.skills}</p>
+            </div>
+            <div class="mt-6 pt-4 border-t-[4px] border-black text-center shrink-0">
+              <span class="inline-block text-[16px] font-black text-black bg-[#FFD166] rounded-xl px-5 py-2 border-[3px] border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">✨ 亮點：${c.highlight}</span>
+            </div>
+          </div>`;
+      }
+
+      let bHtml = `
+        <div class="bg-[#118AB2] rounded-3xl border-[5px] border-black p-6 md:p-10 lg:p-14 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+          <div class="text-center mb-10">
+            <h1 class="text-4xl md:text-6xl font-black text-white mb-6 tracking-wide drop-shadow-md">兒童初階 Scratch</h1>
+            <div class="bg-[#073B4C] text-white p-6 md:p-8 rounded-2xl border-[4px] border-black inline-block w-full max-w-4xl text-left shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] mx-auto">
+              <h2 class="text-2xl md:text-3xl font-black text-[#FFD166] mb-3 flex items-center border-b-[3px] border-white/20 pb-3">
+                <i data-lucide="zap" class="w-8 h-8 mr-3 text-[#FFD166] fill-current"></i>${data.kidsBeginner.intro.title}
+              </h2>
+              <p class="text-lg md:text-xl leading-relaxed font-bold">${data.kidsBeginner.intro.description}</p>
+            </div>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+            ${bClasses.map((c, i) => renderBeginnerClass(c, i)).join('')}
+          </div>
+        </div>
+      `;
+      bContainer.innerHTML = bHtml;
+
+      // ==========================================
+      // 兒童進階 Scratch 
+      // ==========================================
+      const aContainer = document.getElementById('kids-advanced');
+      
+      function renderAdvTheme(t) {
+        return `
+        <div class="bg-[#FFD166] rounded-[2rem] p-6 md:p-8 border-[5px] border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] flex flex-col h-full web-card">
+          <div class="bg-[#118AB2] text-white rounded-2xl border-[4px] border-black inline-block font-black text-[24px] md:text-[28px] px-6 md:px-8 py-2 mb-6 mx-auto self-center text-center shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">${t.title}</div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 grow">
+            ${t.classes.map(c => `
+              <div class="bg-white rounded-3xl p-5 md:p-6 border-[4px] border-black flex flex-col h-full shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
+                <div class="flex items-start mb-4 shrink-0">
+                  <div class="bg-[#06D6A0] rounded-xl border-[3px] border-black mr-3 shrink-0"><i data-lucide="gamepad-2" class="w-8 h-8 p-1 text-black"></i></div>
+                  <h3 class="text-[22px] font-black leading-tight mt-1 text-black">${c.title}</h3>
+                </div>
+                <div class="flex flex-col grow justify-center space-y-4 text-[18px]">
+                  <p class="font-bold flex text-black items-start"><span class="bg-black text-white rounded-lg text-[16px] px-3 py-1 mr-3 shrink-0 mt-0.5">玩法</span><span class="leading-snug">${c.play}</span></p>
+                  <p class="font-bold flex text-black items-start"><span class="bg-black text-white rounded-lg text-[16px] px-3 py-1 mr-3 shrink-0 mt-0.5">技能</span><span class="leading-snug">${c.skills}</span></p>
+                </div>
+                <div class="mt-6 pt-4 border-t-[4px] border-black text-center shrink-0">
+                  <span class="inline-block text-[18px] font-black text-white bg-[#EF476F] rounded-xl px-5 py-2 border-[3px] border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">✨ ${c.highlight}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+      }
+
+      let aHtml = `
+        <div class="bg-[#EF476F] rounded-3xl border-[5px] border-black p-6 md:p-10 lg:p-14 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+          <div class="text-center mb-10">
+            <h1 class="text-4xl md:text-6xl font-black text-white mb-6 tracking-wide drop-shadow-md">兒童進階 Scratch</h1>
+            <div class="bg-white text-black p-6 md:p-8 rounded-3xl border-[4px] border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] inline-block w-full max-w-4xl text-left mx-auto">
+              <h2 class="text-2xl md:text-3xl font-black text-[#EF476F] mb-3 flex items-center border-b-[3px] border-black pb-3">
+                <i data-lucide="zap" class="w-8 h-8 mr-3 text-[#FFD166] fill-current"></i>${data.kidsAdvanced.intro.title}
+              </h2>
+              <p class="text-lg md:text-xl leading-relaxed font-bold">${data.kidsAdvanced.intro.description}</p>
+            </div>
+          </div>
+          
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-10">
+            ${data.kidsAdvanced.themes.map(t => renderAdvTheme(t)).join('')}
+          </div>
+        </div>
+      `;
+      aContainer.innerHTML = aHtml;
+
+      // ==========================================
+      // 長者詳細課表 
+      // ==========================================
+      const sContainer = document.getElementById('senior-schedule');
+      const sIcons =['image', 'camera', 'video', 'home', 'smartphone'];
+
+      function renderSCourse(c, i) {
+        let icon = sIcons[i % sIcons.length];
+        
+        return `
+          <div class="bg-white rounded-3xl overflow-hidden border-[3px] border-[#d1d1c7] shadow-xl flex flex-col web-card-senior">
+            <div class="bg-[#5A5A40] text-white p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-center">
+                <div class="bg-white/20 p-3 rounded-full mr-4 shrink-0"><i data-lucide="${icon}" class="w-8 h-8 text-white"></i></div>
+                <h2 class="text-2xl md:text-[32px] font-serif font-bold tracking-tight">${c.title}</h2>
+              </div>
+              <div class="bg-white/10 px-5 py-2 rounded-full text-[18px] font-medium flex items-center self-start md:self-auto shrink-0">
+                <i data-lucide="clock" class="w-6 h-6 mr-2"></i>${c.duration}
+              </div>
+            </div>
+            <div class="p-6 md:p-10 flex flex-col grow">
+              <div class="bg-[#f5f5f0] p-6 md:p-8 mb-8 rounded-2xl border-l-[8px] border-[#8a8a7a]">
+                <p class="text-[18px] md:text-[20px] text-[#4a4a3a] leading-relaxed mb-4 font-medium">${c.description}</p>
+                <p class="text-[18px] md:text-[20px] font-bold text-[#5A5A40] flex items-center"><i data-lucide="trophy" class="w-6 h-6 mr-2"></i>預期成果：${c.outcome}</p>
+              </div>
+              <h3 class="text-[22px] md:text-[26px] font-serif font-bold text-[#4a4a3a] border-b-[3px] border-[#e5e5df] pb-3 mb-6">課程內容</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 grow">
+                ${c.content.map((ct, j) => `
+                  <div class="bg-[#fcfcfb] p-5 md:p-6 rounded-2xl border-[2px] border-[#e5e5df] flex flex-col">
+                    <h4 class="text-[18px] md:text-[20px] font-bold text-[#4a4a3a] mb-3 flex items-start leading-snug">
+                      <span class="bg-[#8a8a7a] text-white w-8 h-8 rounded-full flex items-center justify-center text-[15px] mr-3 shrink-0">${j+1}</span>
+                      <span class="mt-0.5">${ct.subtitle}</span>
+                    </h4>
+                    ${ct.details.length ? `<ul class="space-y-2 pl-11 text-[16px] text-[#6a6a5a]">` + ct.details.map(d => `<li class="flex items-start"><span class="text-[#d1d1c7] mr-2 mt-1.5 text-[12px]">■</span><span class="leading-snug">${d}</span></li>`).join('') + `</ul>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      let sHtml = `
+        <div class="bg-[#f5f5f0] rounded-3xl border-[4px] border-[#d1d1c7] p-6 md:p-10 lg:p-14 shadow-lg flex flex-col">
+          <div class="text-center mb-12">
+            <h1 class="text-4xl md:text-6xl font-serif font-bold text-[#4a4a3a] mb-5 tracking-wide">長者賦能計畫</h1>
+            <div class="h-2 w-48 bg-[#8a8a7a] mx-auto rounded-full mb-8"></div>
+            
+            <div class="bg-white rounded-3xl p-6 md:p-8 shadow-sm border-[2px] border-[#e5e5df] text-left flex flex-col md:flex-row items-start max-w-5xl mx-auto">
+              <i data-lucide="shield-check" class="w-12 h-12 md:w-16 md:h-16 text-[#5A5A40] mb-4 md:mb-0 md:mr-6 shrink-0"></i>
+              <div class="grow">
+                <h2 class="text-2xl md:text-3xl font-serif font-bold text-[#4a4a3a] mb-3">${data.seniors.intro.title}</h2>
+                <div class="flex flex-wrap items-center text-[#6a6a5a] mb-4 font-medium text-[16px] md:text-[18px] gap-4">
+                  <div class="flex items-center"><i data-lucide="clock" class="w-5 h-5 mr-2"></i>時長：${data.seniors.intro.duration}</div>
+                  <div class="flex items-center"><i data-lucide="check-circle-2" class="w-5 h-5 mr-2"></i>成果：${data.seniors.intro.outcome}</div>
+                </div>
+                <ul class="space-y-2 text-[16px] md:text-[18px] text-[#5a5a4a] leading-relaxed">
+                  ${data.seniors.intro.description.map(d => `<li class="flex items-start"><span class="text-[#8a8a7a] mr-3 font-bold">•</span>${d}</li>`).join('')}
+                </ul>
+              </div>
+            </div>
+          </div>
+          
+          <div class="flex flex-col gap-10 md:gap-14">
+            ${data.seniors.courses.map((c, i) => renderSCourse(c, i)).join('')}
+          </div>
+        </div>
+      `;
+      sContainer.innerHTML = sHtml;
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active', 'active-kids', 'active-seniors'));
+
+      document.getElementById(tabId).classList.remove('hidden');
+      const btn = document.getElementById('btn-' + tabId);
+      btn.classList.add('active');
+      if(tabId.includes('kids')) btn.classList.add('active-kids');
+      else btn.classList.add('active-seniors');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderIntroPages();
+      renderSchedules();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
